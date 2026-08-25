@@ -54,6 +54,20 @@ cd java
 mvn -q compile exec:java -Dexec.mainClass=org.opentire.examples.SlipAngleSweepExample
 ```
 
+### Interactive test page
+A small dependency-free web UI is included for trying the model out: set FZ/SA/SR/IA/V, solve, and plot a slip angle sweep for several vertical loads.
+
+```bash
+cd java
+mvn -q compile exec:java -Dexec.mainClass=org.opentire.web.TireServer
+```
+
+Then open http://localhost:8080 (pass a port as the first argument to use a different one). The page is backed by two JSON endpoints, `GET /api/solve` and `GET /api/sweep`, both taking `FZ`, `SA`, `SR`, `IA`, `V`, `P` and `mode` query parameters:
+
+```bash
+curl "http://localhost:8080/api/solve?FZ=1500&SA=0.1&V=10"
+```
+
 Using the library from Java:
 
 ```java

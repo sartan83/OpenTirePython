@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTire - PAC2002 test page</title>
+<style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 24px;
+           background: #10141a; color: #e8ecf1; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p.sub { margin: 0 0 24px; color: #9aa7b4; font-size: 13px; }
+    .layout { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+    .card { background: #171d26; border: 1px solid #263042; border-radius: 10px; padding: 18px; }
+    .inputs { display: grid; grid-template-columns: auto 120px; gap: 10px 12px; align-items: center; }
+    label { font-size: 13px; color: #9aa7b4; }
+    input, select { background: #0d1219; color: #e8ecf1; border: 1px solid #2d3a4e; border-radius: 6px;
+                    padding: 6px 8px; font: inherit; font-size: 13px; width: 100%; box-sizing: border-box; }
+    button { margin-top: 16px; width: 100%; background: #3b82f6; color: white; border: 0; border-radius: 6px;
+             padding: 9px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+    button:hover { background: #2f6fd8; }
+    table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+    td { padding: 4px 14px 4px 0; }
+    td.k { color: #9aa7b4; }
+    td.v { text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    h2 { font-size: 14px; margin: 0 0 12px; color: #cbd5e1; text-transform: uppercase; letter-spacing: .06em; }
+    canvas { display: block; max-width: 100%; }
+    .error { color: #f87171; font-size: 13px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1>OpenTire &middot; PAC2002 (Java 21)</h1>
+<p class="sub">Solve a single operating point or sweep slip angle. Angles and slip ratio are in the model's own units (SA/IA in radians, SR dimensionless).</p>
+
+<div class="layout">
+    <form class="card" id="form">
+        <h2>Inputs</h2>
+        <div class="inputs">
+            <label for="FZ">FZ [N]</label><input id="FZ" name="FZ" type="number" step="any" value="1500">
+            <label for="SA">SA [rad]</label><input id="SA" name="SA" type="number" step="any" value="0.05">
+            <label for="SR">SR [-]</label><input id="SR" name="SR" type="number" step="any" value="0">
+            <label for="IA">IA [rad]</label><input id="IA" name="IA" type="number" step="any" value="0">
+            <label for="V">V [m/s]</label><input id="V" name="V" type="number" step="any" value="10">
+            <label for="P">P [Pa]</label><input id="P" name="P" type="number" step="any" value="260000">
+            <label for="mode">Solver mode</label>
+            <select id="mode" name="mode">
+                <option>All</option><option>Fy</option><option>Fx</option><option>Mz</option><option>Mx</option>
+                <option>Radius</option><option>Relaxation</option><option>PureFy</option><option>PureFx</option>
+                <option>PureMz</option>
+            </select>
+        </div>
+        <button type="submit">Solve</button>
+        <div class="error" id="error"></div>
+    </form>
+
+    <div class="card">
+        <h2>Outputs</h2>
+        <table id="results"><tbody></tbody></table>
+    </div>
+
+    <div class="card">
+        <h2>Slip angle sweep</h2>
+        <div class="inputs" style="grid-template-columns: auto 120px auto 120px;">
+            <label for="channel">Channel</label>
+            <select id="channel">
+                <option>FY</option><option>FX</option><option>MZ</option><option>MX</option><option>MY</option>
+            </select>
+            <label for="loads">Loads [N]</label><input id="loads" value="500, 1000, 1500">
+        </div>
+        <canvas id="chart" width="620" height="340"></canvas>
+    </div>
+</div>
+
+<script>
+const COLORS = ['#60a5fa', '#f59e0b', '#34d399', '#f472b6', '#a78bfa'];
+
+function inputs() {
+    const form = new FormData(document.getElementById('form'));
+    return new URLSearchParams(form);
+}
+
+async function solve() {
+    const error = document.getElementById('error');
+    error.textContent = '';
+    try {
+        const response = await fetch('/api/solve?' + inputs());
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const state = await response.json();
+
+        const body = document.querySelector('#results tbody');
+        body.innerHTML = '';
+        for (const [key, value] of Object.entries(state)) {
+            const row = body.insertRow();
+            row.insertCell().outerHTML = '<td class="k">' + key + '</td>';
+            const formatted = value === null ? 'NaN'
+                : (Math.abs(value) >= 1e-4 || value === 0 ? value.toFixed(6) : value.toExponential(4));
+            row.insertCell().outerHTML = '<td class="v">' + formatted + '</td>';
+        }
+    } catch (e) {
+        error.textContent = 'Solve failed: ' + e.message;
+    }
+}
+
+async function sweep() {
+    const channel = document.getElementById('channel').value;
+    const loads = document.getElementById('loads').value.split(',')
+        .map(v => parseFloat(v.trim())).filter(v => !isNaN(v)).slice(0, COLORS.length);
+
+    const series = [];
+    for (const fz of loads) {
+        const params = inputs();
+        params.set('FZ', fz);
+        params.set('channel', channel);
+        const response = await fetch('/api/sweep?' + params);
+        if (!response.ok) return;
+        const data = await response.json();
+        series.push({ label: fz + ' N', points: data.points });
+    }
+    draw(series, channel);
+}
+
+function draw(series, channel) {
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height, pad = 44;
+    ctx.clearRect(0, 0, W, H);
+    if (!series.length) return;
+
+    const all = series.flatMap(s => s.points);
+    const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+    const xMin = Math.min(...xs), xMax = Math.max(...xs);
+    let yMin = Math.min(...ys), yMax = Math.max(...ys);
+    if (yMin === yMax) { yMin -= 1; yMax += 1; }
+
+    const x = v => pad + (v - xMin) / (xMax - xMin) * (W - pad - 12);
+    const y = v => H - pad - (v - yMin) / (yMax - yMin) * (H - pad - 16);
+
+    ctx.strokeStyle = '#2d3a4e';
+    ctx.fillStyle = '#9aa7b4';
+    ctx.font = '11px system-ui';
+    ctx.beginPath();
+    ctx.moveTo(pad, y(Math.min(Math.max(0, yMin), yMax)));
+    ctx.lineTo(W - 12, y(Math.min(Math.max(0, yMin), yMax)));
+    ctx.moveTo(x(Math.min(Math.max(0, xMin), xMax)), 12);
+    ctx.lineTo(x(Math.min(Math.max(0, xMin), xMax)), H - pad);
+    ctx.stroke();
+    ctx.fillText('SA [deg]', W - 70, H - pad + 26);
+    ctx.fillText(channel, 6, 20);
+    ctx.fillText(yMax.toFixed(0), 6, 34);
+    ctx.fillText(yMin.toFixed(0), 6, H - pad);
+    ctx.fillText(xMin.toFixed(1), pad - 8, H - pad + 14);
+    ctx.fillText(xMax.toFixed(1), W - 40, H - pad + 14);
+
+    series.forEach((s, i) => {
+        ctx.strokeStyle = COLORS[i % COLORS.length];
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        s.points.forEach(([px, py], index) => index ? ctx.lineTo(x(px), y(py)) : ctx.moveTo(x(px), y(py)));
+        ctx.stroke();
+        ctx.fillStyle = COLORS[i % COLORS.length];
+        ctx.fillText(s.label, W - 80, 20 + i * 14);
+    });
+}
+
+async function refresh(event) {
+    if (event) event.preventDefault();
+    await solve();
+    await sweep();
+}
+
+document.getElementById('form').addEventListener('submit', refresh);
+document.getElementById('channel').addEventListener('change', refresh);
+document.getElementById('loads').addEventListener('change', refresh);
+refresh();
+</script>
+</body>
+</html>
