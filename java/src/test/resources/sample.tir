@@ -1,0 +1,12 @@
+! Minimal TIR file used by the TIRFile tests
+[MDI_HEADER]
+FILE_TYPE                = 'tir'
+FILE_VERSION             = 3.0
+PROPERTY_FILE_FORMAT     = 'PAC2002'                $Tire model type
+[DIMENSION]
+UNLOADED_RADIUS          = 0.3                      $Free tire radius
+[VERTICAL]
+FNOMIN                   = 4000                     $Nominal wheel load
+[LATERAL_COEFFICIENTS]
+PCY1                     = 1.5                      $Shape factor Cfy for lateral forces
+NOT_A_MODEL_PARAMETER    = 42                       $Ignored by the model

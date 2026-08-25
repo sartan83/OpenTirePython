@@ -37,6 +37,54 @@ myTireModel.solve(state)
 
 For more comprehensive examples, please check out the additional examples in the examples folder.
 
+## Java
+A Java 21 port of the library lives in the `java/` directory as a Maven project (package root `org.opentire`). It mirrors the Python implementation and is validated against it by JUnit 5 regression tests.
+
+Build and test:
+
+```bash
+cd java
+mvn test
+```
+
+Run the slip angle sweep example, which prints CSV of slip angle vs. lateral force for 500, 1000 and 1500 N:
+
+```bash
+cd java
+mvn -q compile exec:java -Dexec.mainClass=org.opentire.examples.SlipAngleSweepExample
+```
+
+Using the library from Java:
+
+```java
+import org.opentire.OpenTire;
+import org.opentire.core.TireState;
+import org.opentire.tiremodel.TireModelBase;
+
+TireModelBase tireModel = new OpenTire().createModel("PAC2002");
+
+TireState state = new TireState();
+state.set("FZ", 1500.0);
+state.set("IA", 0.0);
+state.set("SR", 0.0);
+state.set("SA", 0.0);
+state.set("FY", 0.0);
+state.set("V", 10.0);
+state.set("P", 260000.0);
+
+tireModel.solve(state);
+double fy = state.get("FY");
+```
+
+Tire property files are read and written with `org.opentire.core.TIRFile`:
+
+```java
+TIRFile tirFile = new TIRFile();
+TireModelBase tireModel = tirFile.load(Path.of("mytire.tir"));
+```
+
+The Python sources under `code/` are unchanged and remain the reference implementation.
+
 ## Examples
 To help you get started using OpenTire, there are a number of different Jupyter Notebooks which demonstrates how to initiate OpenTire and how to integrate into a tire or vehicle simulation.
 
