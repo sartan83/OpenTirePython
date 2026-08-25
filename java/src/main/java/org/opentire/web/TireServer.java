@@ -85,7 +85,7 @@ public final class TireServer {
         TireState state = stateFrom(query);
 
         StringBuilder points = new StringBuilder("[");
-        int count = (int) Math.round((to - from) / step);
+        int count = (int) Math.round((to - from) / step) + 1;
         for (int i = 0; i < count; i++) {
             double slipAngleDeg = from + i * step;
             state.set("SA", slipAngleDeg * 0.01);

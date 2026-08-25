@@ -68,6 +68,7 @@
             <label for="loads">Loads [N]</label><input id="loads" value="500, 1000, 1500">
         </div>
         <canvas id="chart" width="620" height="340"></canvas>
+        <p class="sub" id="hint"></p>
     </div>
 </div>
 
@@ -116,6 +117,9 @@ async function sweep() {
         const data = await response.json();
         series.push({ label: fz + ' N', points: data.points });
     }
+    const flat = series.every(s => s.points.every(p => p[1] === 0));
+    document.getElementById('hint').textContent = flat
+        ? channel + ' is all zero: the selected solver mode does not compute this channel.' : '';
     draw(series, channel);
 }
 
